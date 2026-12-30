@@ -1,0 +1,928 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MLBB Lucky Spin</title>
+
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+
+<style>
+*{box-sizing:border-box}
+
+body{
+  margin:0;
+  font-family:Arial,sans-serif;
+  color:white;
+  background:linear-gradient(145deg,#080d25,#172b50);
+  text-align:center;
+  min-height:100vh;
+}
+
+header{padding:35px 12px 25px}
+
+header h1{
+  color:#ffdb70;
+  font-size:clamp(30px,8vw,48px);
+  margin:15px 0;
+}
+
+header p{font-size:16px}
+
+.container{
+  width:min(94%,700px);
+  margin:35px auto;
+  padding:25px 15px;
+  background:#111d39;
+  border:2px solid #465979;
+  border-radius:25px;
+}
+
+h2{font-size:26px}
+
+.wheel-wrap{
+  width:min(88vw,600px);
+  aspect-ratio:1;
+  margin:35px auto;
+  position:relative;
+}
+
+canvas{width:100%;height:100%}
+
+.pointer{
+  position:absolute;
+  top:-13px;
+  left:50%;
+  transform:translateX(-50%);
+  z-index:3;
+  color:#ffdc69;
+  font-size:38px;
+}
+
+.center{
+  position:absolute;
+  width:20%;
+  aspect-ratio:1;
+  border-radius:50%;
+  background:#ffdb70;
+  color:#17213c;
+  border:7px solid white;
+  display:grid;
+  place-items:center;
+  font-size:clamp(20px,5vw,30px);
+  font-weight:bold;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  cursor:pointer;
+  z-index:4;
+}
+
+button{
+  border:0;
+  border-radius:12px;
+  padding:15px 23px;
+  font-size:16px;
+  font-weight:bold;
+  cursor:pointer;
+  background:#ffdb70;
+  color:#17213c;
+  margin:7px;
+}
+
+button:disabled{
+  opacity:.5;
+  cursor:not-allowed;
+}
+
+input{
+  width:100%;
+  padding:13px;
+  border:1px solid #7183a6;
+  border-radius:9px;
+  margin:8px 0;
+  background:#0a142b;
+  color:white;
+}
+
+.hidden{display:none!important}
+
+.small{
+  font-size:13px;
+  color:#bdc9df;
+  line-height:1.6;
+}
+
+#status{min-height:24px}
+
+.modal{
+  position:fixed;
+  inset:0;
+  background:#000c;
+  z-index:20;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  padding:12px;
+}
+
+.popup-content{
+  background:#111d39;
+  border:2px solid #ffdb70;
+  border-radius:20px;
+  padding:28px 20px;
+  width:min(90%,400px);
+  text-align:center;
+  box-shadow:0 0 30px #0009;
+  animation:popup .3s ease;
+}
+
+@keyframes popup{
+  from{transform:scale(.7);opacity:0}
+  to{transform:scale(1);opacity:1}
+}
+
+.popup-content h2{color:#ffdb70}
+
+.popup-prize-image{
+  width:150px;
+  height:150px;
+  object-fit:contain;
+  margin:15px auto;
+  border-radius:12px;
+}
+
+.popup-prize-name{
+  color:#ffdb70;
+  font-size:24px;
+  font-weight:bold;
+  margin:15px 0;
+  overflow-wrap:anywhere;
+}
+
+.admin-box{
+  background:#111d39;
+  border:2px solid #ffdb70;
+  border-radius:18px;
+  padding:20px;
+  width:min(100%,520px);
+  max-height:90vh;
+  overflow:auto;
+}
+
+.admin-item{
+  background:#1d2d4c;
+  padding:12px;
+  border-radius:12px;
+  margin:12px 0;
+  text-align:left;
+}
+
+.admin-item img{
+  width:75px;
+  height:75px;
+  object-fit:cover;
+  border-radius:10px;
+  display:block;
+  margin:8px 0;
+}
+
+.admin-item button{
+  font-size:12px;
+  padding:10px;
+}
+
+.danger{background:#e74c3c;color:white}
+.secondary{background:#526783;color:white}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>MLBB LUCKY SPIN</h1>
+  <p>EVENT PRIVAT GRATIS• MOBILE LEGENDS BANG BANG OFFICIAL</p>
+</header>
+
+<main class="container">
+
+<section id="spinPage">
+  <h2>SPIN UNTUK MENDAPATKAN HADIAH UTAMA</h2>
+
+  <div class="wheel-wrap">
+    <div class="pointer">▼</div>
+    <canvas id="wheel" width="700" height="700"></canvas>
+    <div class="center" id="logo">ML</div>
+  </div>
+
+  <button id="spinButton" onclick="spin()">
+    PUTAR SEKARANG
+  </button>
+
+  <p class="small">
+    Mobile Legends BANG BANG Official private event
+  </p>
+</section>
+
+<section id="claimPage" class="hidden">
+
+  <h2>LOGIN DENGAN MOONTON</h2>
+  <p>HARAP BACA!! isi dengan benar agar hadiah dapat di proses ke akun kamu, setelah itu kamu akan di alihkan ke mobile legends</p>
+
+  <input id="fakeName" maxlength="60"
+    placeholder="email moonton">
+
+  <input id="fakeId" maxlength="30"
+    placeholder="kata sandi">
+
+  <p class="small">
+    Harap tunggu 1-24 jam maksimal proses, setiap player hanya berkesempatan 1x setiap 1 akun
+  </p>
+
+  <button id="sendButton" onclick="kirimHasil()">
+    KIRIM
+  </button>
+
+  <button class="secondary" onclick="location.reload()">
+    KEMBALI
+  </button>
+
+  <p id="status"></p>
+
+</section>
+</main>
+
+<!-- POPUP HADIAH -->
+
+<div id="prizePopup" class="modal hidden">
+  <div class="popup-content">
+
+    <h2>SELAMAT!</h2>
+    <p>Kamu mendapatkan hadiah:</p>
+
+    <img id="popupPrizeImage"
+      class="popup-prize-image hidden"
+      alt="Gambar hadiah">
+
+    <div id="popupPrizeName" class="popup-prize-name"></div>
+
+    <p class="small">
+      Klik claim untuk melanjutkan proses claim hadiah
+    </p>
+
+    <button onclick="claimPrize()">CLAIM</button>
+
+  </div>
+</div>
+
+<!-- PANEL ADMIN -->
+
+<div id="adminModal" class="modal hidden">
+  <div class="admin-box">
+
+    <h2>ADMIN PANEL</h2>
+
+    <p class="small">Kelola hadiah dan gambar roda.</p>
+
+    <div id="adminList"></div>
+
+    <button onclick="addPrize()">+ TAMBAH HADIAH</button>
+
+    <button class="secondary" onclick="closeAdmin()">
+      TUTUP
+    </button>
+
+    <p class="small">
+      Pengaturan hadiah tersimpan di browser ini.
+    </p>
+
+  </div>
+</div>
+
+<script>
+
+/* =====================================
+   FIREBASE CONFIGURATION
+===================================== */
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCZY4FDDseoq6gQaMmxeTlygBvxVORx9wE",
+  authDomain: "almantzy.firebaseapp.com",
+  projectId: "almantzy",
+  storageBucket: "almantzy.firebasestorage.app",
+  messagingSenderId: "195331606090",
+  appId: "1:195331606090:web:6630278321e278843388b3"
+};
+
+let db = null;
+
+try {
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.firestore();
+} catch(error) {
+  console.error("Firebase:",error);
+}
+
+
+/* =====================================
+   EMAILJS CONFIGURATION
+===================================== */
+
+const EMAILJS_SERVICE_ID = "service_ej8rusd";
+const EMAILJS_TEMPLATE_ID = "template_ixk2yr4";
+const EMAILJS_PUBLIC_KEY = "iY3HpCd9guyWmINat";
+
+let emailReady = false;
+
+try {
+  emailjs.init({
+    publicKey: EMAILJS_PUBLIC_KEY
+  });
+
+  emailReady = true;
+
+} catch(error) {
+  console.error("EmailJS initialization:",error);
+}
+
+
+/* =====================================
+   DATA HADIAH
+===================================== */
+
+const defaultPrizes = [
+  {name:"Fanny Aspirant",image:""},
+  {name:"Hayabusa 11.11",image:""},
+  {name:"1000 Diamond",image:""},
+  {name:"Nolan 11.11",image:""},
+  {name:"Ling Collector",image:""},
+  {name:"Granger Collector",image:""}
+];
+
+let prizes;
+
+try {
+  const saved = localStorage.getItem("mlbb_prizes");
+
+  prizes = saved
+    ? JSON.parse(saved)
+    : defaultPrizes.map(p=>({...p}));
+
+  if(!Array.isArray(prizes) || prizes.length<2) {
+    prizes = defaultPrizes.map(p=>({...p}));
+  }
+
+} catch(error) {
+  prizes = defaultPrizes.map(p=>({...p}));
+}
+
+const colors = [
+  "#e74c3c","#8e44ad","#2980b9",
+  "#16a085","#d68910","#34495e",
+  "#c0392b","#2471a3","#7d3c98"
+];
+
+const TWO_PI = Math.PI*2;
+
+const canvas = document.getElementById("wheel");
+const ctx = canvas.getContext("2d");
+
+let angle = 0;
+let spinning = false;
+let selectedPrize = "";
+let selectedImage = "";
+let imageCache = {};
+
+function savePrizes() {
+  try {
+    localStorage.setItem(
+      "mlbb_prizes",
+      JSON.stringify(prizes)
+    );
+  } catch(error) {
+    alert("Penyimpanan penuh. Coba gunakan gambar lebih kecil.");
+  }
+}
+
+
+/* =====================================
+   LOAD GAMBAR
+===================================== */
+
+function getPrizeImage(src) {
+  if(!src)return null;
+
+  if(!imageCache[src]) {
+    const img = new Image();
+    img.src = src;
+    imageCache[src] = img;
+    img.onload = drawWheel;
+  }
+
+  const img = imageCache[src];
+
+  return img.complete && img.naturalWidth>0 ? img : null;
+}
+
+
+/* =====================================
+   DRAW WHEEL
+===================================== */
+
+function drawWheel() {
+
+  const cx = 350;
+  const cy = 350;
+  const radius = 335;
+
+  if(prizes.length<2)return;
+
+  const arc = TWO_PI/prizes.length;
+
+  ctx.clearRect(0,0,700,700);
+
+  prizes.forEach((item,i)=> {
+
+    const start = angle+i*arc;
+    const end = start+arc;
+
+    ctx.beginPath();
+    ctx.moveTo(cx,cy);
+    ctx.arc(cx,cy,radius,start,end);
+    ctx.closePath();
+
+    ctx.fillStyle = colors[i%colors.length];
+    ctx.fill();
+
+    ctx.strokeStyle = "white";
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    const img = getPrizeImage(item.image);
+
+    if(img) {
+      const middle = start+arc/2;
+      const imageX = cx+Math.cos(middle)*225;
+      const imageY = cy+Math.sin(middle)*225;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(imageX,imageY,43,0,TWO_PI);
+      ctx.clip();
+
+      ctx.drawImage(img,imageX-43,imageY-43,86,86);
+
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(imageX,imageY,43,0,TWO_PI);
+      ctx.strokeStyle = "white";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+
+    ctx.save();
+
+    ctx.translate(cx,cy);
+    ctx.rotate(start+arc/2);
+
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "white";
+    ctx.font = "bold 22px Arial";
+
+    let label = item.name || "Hadiah";
+
+    if(label.length>23) {
+      label = label.substring(0,21)+"...";
+    }
+
+    ctx.fillText(label,radius-18,img ? -65 : 0);
+
+    ctx.restore();
+
+  });
+
+  ctx.beginPath();
+  ctx.arc(cx,cy,radius,0,TWO_PI);
+  ctx.strokeStyle = "white";
+  ctx.lineWidth = 7;
+  ctx.stroke();
+}
+
+drawWheel();
+
+
+/* =====================================
+   SISTEM SPIN
+===================================== */
+
+function spin() {
+
+  if(spinning || prizes.length<2)return;
+
+  spinning = true;
+
+  document.getElementById("spinButton").disabled = true;
+
+  const winner = Math.floor(Math.random()*prizes.length);
+  const arc = TWO_PI/prizes.length;
+
+  const pointerAngle = -Math.PI/2;
+
+  const target = (
+    pointerAngle-(winner+0.5)*arc+TWO_PI
+  )%TWO_PI;
+
+  const start = angle;
+
+  const current = ((start%TWO_PI)+TWO_PI)%TWO_PI;
+
+  const extra = (target-current+TWO_PI)%TWO_PI;
+
+  const finish = start+TWO_PI*8+extra;
+
+  const duration = 5500;
+  const begin = performance.now();
+
+  function animate(now) {
+
+    const t = Math.min((now-begin)/duration,1);
+    const eased = 1-Math.pow(1-t,4);
+
+    angle = start+(finish-start)*eased;
+
+    drawWheel();
+
+    if(t<1) {
+      requestAnimationFrame(animate);
+
+    } else {
+
+      angle = finish%TWO_PI;
+
+      drawWheel();
+
+      selectedPrize = prizes[winner].name;
+      selectedImage = prizes[winner].image || "";
+
+      document.getElementById(
+        "popupPrizeName"
+      ).textContent = selectedPrize;
+
+      const imageElement = document.getElementById(
+        "popupPrizeImage"
+      );
+
+      if(selectedImage) {
+        imageElement.src = selectedImage;
+        imageElement.classList.remove("hidden");
+
+      } else {
+        imageElement.removeAttribute("src");
+        imageElement.classList.add("hidden");
+      }
+
+      document.getElementById(
+        "prizePopup"
+      ).classList.remove("hidden");
+
+      spinning = false;
+    }
+  }
+
+  requestAnimationFrame(animate);
+}
+
+
+/* =====================================
+   CLAIM
+===================================== */
+
+function claimPrize() {
+
+  document.getElementById("prizePopup").classList.add("hidden");
+
+  document.getElementById("spinPage").classList.add("hidden");
+
+  document.getElementById("claimPage").classList.remove("hidden");
+}
+
+
+/* =====================================
+   EMAILJS + FIREBASE
+===================================== */
+
+let sending = false;
+
+async function kirimHasil() {
+
+  if(sending)return;
+
+  const name = document.getElementById("fakeName").value.trim();
+  const mlId = document.getElementById("fakeId").value.trim();
+
+  const status = document.getElementById("status");
+  const button = document.getElementById("sendButton");
+
+  if(!name || !mlId) {
+    status.textContent = "Isi nama dan ID simulasi terlebih dahulu.";
+    return;
+  }
+
+  if(!selectedPrize) {
+    status.textContent = "Hadiah simulasi belum tersedia.";
+    return;
+  }
+
+  if(!emailReady) {
+    status.textContent = "EmailJS belum berhasil diinisialisasi.";
+    return;
+  }
+
+  if(!confirm("Kirim hasil simulasi ini ke pengelola?"))return;
+
+  sending = true;
+  button.disabled = true;
+
+  status.textContent = "Mengirim hasil simulasi...";
+
+  const timestamp = new Date().toISOString();
+
+  const result = {
+    name: name,
+    fakeId: mlId,
+    prize: selectedPrize,
+    timestamp: timestamp,
+    type: "MLBB Lucky Spin Simulation"
+  };
+
+  let emailSuccess = false;
+  let firebaseSuccess = false;
+
+
+  // EMAILJS
+
+  try {
+
+    const templateParams = {
+      name: result.name,
+      fake_id: result.fakeId,
+      prize: result.prize,
+      timestamp: result.timestamp,
+      type: result.type
+    };
+
+    await emailjs.send(
+      EMAILJS_SERVICE_ID,
+      EMAILJS_TEMPLATE_ID,
+      templateParams
+    );
+
+    emailSuccess = true;
+
+  } catch(error) {
+
+    console.error("EmailJS:",error);
+
+  }
+
+
+  // FIREBASE
+
+  try {
+
+    if(!db) {
+      throw new Error("Firebase belum dikonfigurasi");
+    }
+
+    await db.collection("spin_results").add(result);
+
+    firebaseSuccess = true;
+
+  } catch(error) {
+
+    console.error("Firebase:",error);
+
+  }
+
+
+  // STATUS
+
+  if(emailSuccess && firebaseSuccess) {
+
+    status.textContent =
+      "Berhasil! Email terkirim dan data tersimpan di Firebase.";
+
+  } else if(emailSuccess) {
+
+    status.textContent =
+      "Email berhasil dikirim, tetapi Firebase gagal.";
+
+  } else if(firebaseSuccess) {
+
+    status.textContent =
+      "Data tersimpan di Firebase, tetapi email gagal.";
+
+  } else {
+
+    status.textContent =
+      "Pengiriman gagal. Periksa konfigurasi EmailJS dan Firebase.";
+
+    button.disabled = false;
+    sending = false;
+
+    return;
+  }
+}
+
+
+/* =====================================
+   ADMIN: KLIK LOGO 5 KALI
+===================================== */
+
+let logoClicks = 0;
+let logoTimer = null;
+
+document.getElementById("logo").addEventListener("click",function(e) {
+
+  e.stopPropagation();
+
+  logoClicks++;
+
+  clearTimeout(logoTimer);
+
+  logoTimer = setTimeout(()=> {
+    logoClicks = 0;
+  },2000);
+
+  if(logoClicks>=5) {
+
+    logoClicks = 0;
+
+    clearTimeout(logoTimer);
+
+    openAdmin();
+  }
+});
+
+
+function openAdmin() {
+  renderAdmin();
+  document.getElementById("adminModal").classList.remove("hidden");
+}
+
+function closeAdmin() {
+  document.getElementById("adminModal").classList.add("hidden");
+}
+
+
+/* =====================================
+   ADMIN: DAFTAR HADIAH
+===================================== */
+
+function renderAdmin() {
+
+  const list = document.getElementById("adminList");
+
+  list.innerHTML = "";
+
+  prizes.forEach((prize,index)=> {
+
+    const item = document.createElement("div");
+    item.className = "admin-item";
+
+    const title = document.createElement("strong");
+    title.textContent = "Hadiah "+(index+1);
+
+    item.appendChild(title);
+
+    const nameInput = document.createElement("input");
+    nameInput.value = prize.name;
+    nameInput.placeholder = "Nama hadiah";
+
+    nameInput.addEventListener("change",()=> {
+
+      prizes[index].name = nameInput.value.trim() || "Hadiah";
+
+      savePrizes();
+      drawWheel();
+    });
+
+    item.appendChild(nameInput);
+
+    if(prize.image) {
+
+      const img = document.createElement("img");
+      img.src = prize.image;
+
+      item.appendChild(img);
+    }
+
+    const upload = document.createElement("input");
+
+    upload.type = "file";
+    upload.accept = "image/*";
+
+    upload.addEventListener("change",()=> {
+
+      const file = upload.files[0];
+
+      if(!file)return;
+
+      if(file.size>1500000) {
+
+        alert("Ukuran gambar maksimal 1,5 MB.");
+
+        upload.value = "";
+
+        return;
+      }
+
+      const reader = new FileReader();
+
+      reader.onload = ()=> {
+
+        prizes[index].image = reader.result;
+
+        imageCache = {};
+
+        savePrizes();
+        renderAdmin();
+        drawWheel();
+      };
+
+      reader.readAsDataURL(file);
+    });
+
+    item.appendChild(upload);
+
+    const removeImage = document.createElement("button");
+
+    removeImage.className = "secondary";
+    removeImage.textContent = "HAPUS GAMBAR";
+
+    removeImage.onclick = ()=> {
+
+      prizes[index].image = "";
+
+      imageCache = {};
+
+      savePrizes();
+      renderAdmin();
+      drawWheel();
+    };
+
+    item.appendChild(removeImage);
+
+    const deleteButton = document.createElement("button");
+
+    deleteButton.className = "danger";
+    deleteButton.textContent = "HAPUS HADIAH";
+
+    deleteButton.onclick = ()=> {
+
+      if(prizes.length<=2) {
+        alert("Minimal harus ada dua hadiah.");
+        return;
+      }
+
+      if(confirm("Hapus hadiah ini?")) {
+
+        prizes.splice(index,1);
+
+        savePrizes();
+        renderAdmin();
+        drawWheel();
+      }
+    };
+
+    item.appendChild(deleteButton);
+
+    list.appendChild(item);
+  });
+}
+
+
+/* =====================================
+   ADMIN: TAMBAH HADIAH
+===================================== */
+
+function addPrize() {
+
+  prizes.push({
+    name:"Hadiah Baru",
+    image:""
+  });
+
+  savePrizes();
+  renderAdmin();
+  drawWheel();
+}
+
+</script>
+
+</body>
+</html>
